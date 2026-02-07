@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # 1. The Storage Layer (MySQL)
+  # This holds the permanent data (Menus, User Info)
+  mysqldb:
+    image: mysql:8.0
+    container_name: kinnns_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: kinnns_db  # The new V2 database
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - kinnns-network
+
+  # 2. The Speed Layer (Redis)
+  # This handles the "High Concurrency" seat locking
+  redis:
+    image: redis:7.0-alpine
+    container_name: kinnns_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - kinnns-network
+
+  # 3. The Messaging Layer (RabbitMQ)
+  # This handles the Async Email Notifications (Decoupling)
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: kinnns_rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"   # Port for Java to talk to RabbitMQ
+      - "15672:15672" # Port for YOU (The Management Dashboard)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    networks:
+      - kinnns-network
+
+# Define a shared network so containers can talk to each other by name
+networks:
+  kinnns-network:
+    driver: bridge
+
+# Persist data so you don't lose menus when you restart Docker
+volumes:
+  mysql_data:
